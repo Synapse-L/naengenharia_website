@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;padding:0;background:#060812;color:#fff;font-family:'Manrope',sans-serif;-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+a{color:#FFC222;text-decoration:none}a:hover{color:#ffd35e}
+::selection{background:rgba(255,194,34,.3)}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes haloSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes beamFlow{from{background-position:0 0}to{background-position:240px 0}}
+@keyframes pulseGlow{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes riseIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@property --ga{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes gaSpin{to{--ga:360deg}}
+[data-reveal]{opacity:0;transform:translateY(34px);transition:opacity 1s cubic-bezier(.16,1,.3,1),transform 1s cubic-bezier(.16,1,.3,1)}
+[data-reveal].on{opacity:1;transform:none}
+</style>
+</helmet>
+
+<canvas ref="{{ bgRef }}" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block"></canvas>
+<div style="position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(1200px 600px at 70% -10%, rgba(18,22,80,.4), transparent 65%), radial-gradient(900px 500px at 15% 110%, rgba(18,22,80,.3), transparent 60%)"></div>
+<div ref="{{ overlayRef }}" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:#060812;opacity:0"></div>
+
+<svg style="position:fixed;inset:0;width:100vw;height:100vh;z-index:39;pointer-events:none">
+  <line data-lline="frame" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="glass" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="eva_top" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="cells" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="eva_bottom" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="backsheet" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+  <line data-lline="junction_box" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,215,120,.5)" stroke-width="1" opacity="0"></line>
+</svg>
+<sc-for list="{{ layers }}" as="ly" hint-placeholder-count="7">
+  <button data-lkey="{{ ly.key }}" onClick="{{ ly.select }}" onMouseEnter="{{ ly.enter }}" onMouseLeave="{{ ly.leave }}" aria-label="{{ ly.name }}" style="position:fixed;left:0;top:0;z-index:40;opacity:0;pointer-events:none;cursor:pointer;text-align:left;background:rgba(8,11,26,.62);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px 14px;color:#fff;font-family:'Manrope',sans-serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 36px rgba(0,0,0,.4)" style-hover="border-color:rgba(249,179,47,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 30px rgba(249,179,47,.25)" style-focus="border-color:rgba(249,179,47,.85);outline:none">
+    <span style="display:block;font-family:'Sora',sans-serif;font-weight:600;font-size:13px;letter-spacing:-.02em;white-space:nowrap">{{ ly.name }}</span>
+    <span style="display:block;font-size:11px;color:#FFC222;font-weight:700;margin-top:2px">{{ ly.spec }}</span>
+  </button>
+</sc-for>
+<div role="dialog" aria-label="Especificações técnicas" style="{{ panelStyle }}">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+    <div>
+      <div style="font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:#FFC222;margin-bottom:8px">Especificações</div>
+      <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:20px;letter-spacing:-.01em;line-height:1.2">{{ sel.name }}</div>
+    </div>
+    <button onClick="{{ closePanel }}" aria-label="Fechar" style="flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:15px;cursor:pointer;transition:transform .45s cubic-bezier(.34,1.56,.64,1),border-color .3s" style-hover="transform:rotate(90deg);border-color:rgba(249,179,47,.6);color:#FFC222">✕</button>
+  </div>
+  <p style="font-size:13.5px;color:rgba(255,255,255,.68);line-height:1.65;margin:14px 0 18px">{{ sel.desc }}</p>
+  <div style="border-top:1px solid rgba(255,255,255,.12)">
+    <sc-for list="{{ selRows }}" as="r" hint-placeholder-count="4">
+      <div style="display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:12.5px">
+        <span style="color:rgba(255,255,255,.5)">{{ r.k }}</span>
+        <span style="font-weight:600;text-align:right">{{ r.v }}</span>
+      </div>
+    </sc-for>
+  </div>
+  <div style="margin-top:18px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.4)">Esc para fechar</div>
+</div>
+
+<nav style="position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:18px 48px;background:rgba(6,8,18,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(249,179,47,.12)">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#FFC222,#e09a10);display:grid;place-items:center;font-family:'Sora',sans-serif;font-weight:800;font-size:15px;color:#121650;box-shadow:0 0 24px rgba(249,179,47,.35)">N·A</div>
+    <div style="line-height:1.15">
+      <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:15px;letter-spacing:.02em">N&amp;A Engenharia</div>
+      <div style="font-size:10.5px;letter-spacing:.28em;color:rgba(255,255,255,.55);text-transform:uppercase">Energia Solar</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:32px;font-size:14px;font-weight:500">
+    <a href="#tecnologia" style="color:rgba(255,255,255,.72)" style-hover="color:#fff">Tecnologia</a>
+    <a href="#beneficios" style="color:rgba(255,255,255,.72)" style-hover="color:#fff">Benefícios</a>
+    <a href="#processo" style="color:rgba(255,255,255,.72)" style-hover="color:#fff">Processo</a>
+    <a href="#projetos" style="color:rgba(255,255,255,.72)" style-hover="color:#fff">Projetos</a>
+    <a href="{{ waLink }}" style="position:relative;display:inline-block;padding:2px;border-radius:999px;background:rgba(249,179,47,.3)" style-hover="background:conic-gradient(from var(--ga),transparent 0deg,rgba(124,245,255,.9) 70deg,#FFC222 150deg,#fff 180deg,rgba(138,123,255,.9) 260deg,transparent 330deg);animation:gaSpin 2.2s linear infinite;box-shadow:0 0 26px rgba(249,179,47,.3)"><span style="display:block;padding:9px 21px;border-radius:999px;background:rgba(16,20,43,.85);backdrop-filter:blur(14px) saturate(160%);color:#FFC222;font-weight:600">Solicitar orçamento</span></a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section style="position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:150px 24px 0;overflow:hidden">
+  <div style="font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#FFC222;margin-bottom:26px;animation:riseIn 1.2s cubic-bezier(.16,1,.3,1) both">N&amp;A Engenharia · Energia Solar</div>
+  <h1 style="font-family:'Sora',sans-serif;font-weight:800;font-size:clamp(42px,5.8vw,84px);line-height:1.04;letter-spacing:-.02em;margin:0;max-width:1050px;animation:riseIn 1.2s .12s cubic-bezier(.16,1,.3,1) both">Energia <span style="background:linear-gradient(100deg,#FFC222 10%,#ffe9ae 50%,#FFC222 90%);-webkit-background-clip:text;background-clip:text;color:transparent">inteligente</span> para um futuro sustentável</h1>
+  <p style="font-size:clamp(16px,1.4vw,20px);color:rgba(255,255,255,.72);max-width:620px;line-height:1.6;margin:24px 0 36px;animation:riseIn 1.2s .24s cubic-bezier(.16,1,.3,1) both">Projetos solares de alta performance para residências, empresas e indústrias.</p>
+  <div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;animation:riseIn 1.2s .36s cubic-bezier(.16,1,.3,1) both">
+    <a href="{{ waLink }}" style="position:relative;display:inline-block;padding:2.5px;border-radius:999px;background:transparent;transition:box-shadow .4s,transform .35s cubic-bezier(.16,1,.3,1)" style-hover="background:conic-gradient(from var(--ga),transparent 0deg,rgba(124,245,255,.9) 60deg,#FFC222 130deg,rgba(255,255,255,.95) 160deg,#FFC222 195deg,rgba(138,123,255,.9) 265deg,transparent 330deg);animation:gaSpin 2.2s linear infinite;box-shadow:0 0 44px rgba(249,179,47,.45);transform:translateY(-3px)"><span style="display:block;padding:17px 38px;border-radius:999px;background:linear-gradient(135deg,#FFC222,#f0a716);color:#121650;font-weight:700;font-size:16px;font-family:'Sora',sans-serif;box-shadow:0 8px 40px rgba(249,179,47,.35)">Solicitar orçamento</span></a>
+    <a href="#tecnologia" style="position:relative;display:inline-block;padding:2.5px;border-radius:999px;background:rgba(255,255,255,.14);transition:box-shadow .4s" style-hover="background:conic-gradient(from var(--ga),transparent 0deg,rgba(124,245,255,.85) 70deg,#FFC222 150deg,rgba(255,255,255,.9) 180deg,rgba(138,123,255,.85) 260deg,transparent 330deg);animation:gaSpin 2.2s linear infinite;box-shadow:0 0 34px rgba(124,245,255,.18)"><span style="display:block;padding:16px 37px;border-radius:999px;background:rgba(10,14,32,.92);backdrop-filter:blur(12px);color:#fff;font-weight:600;font-size:16px">Conheça a tecnologia</span></a>
+  </div>
+  <div style="position:absolute;left:clamp(12px,4vw,80px);bottom:70px;z-index:2;pointer-events:none;animation:floatY 6s .8s ease-in-out infinite;background:rgba(16,20,43,.5);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 20px 50px rgba(0,0,0,.45);text-align:left">
+    <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.55)"><span style="width:7px;height:7px;border-radius:50%;background:#5eff9d;box-shadow:0 0 12px #5eff9d;animation:pulseGlow 2s ease-in-out infinite"></span>Geração agora</div>
+    <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:24px;margin-top:6px">8,4 <span style="font-size:14px;color:rgba(255,255,255,.6)">kW</span></div>
+  </div>
+  <div style="position:absolute;right:clamp(12px,4vw,80px);bottom:90px;z-index:2;pointer-events:none;animation:floatY 7s 1.6s ease-in-out infinite;background:rgba(16,20,43,.5);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 20px 50px rgba(0,0,0,.45);text-align:left">
+    <div style="font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.55)">Eficiência do módulo</div>
+    <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:24px;margin-top:6px;color:#FFC222">22,8<span style="font-size:14px;color:rgba(255,255,255,.6)">%</span></div>
+  </div>
+  <div style="position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.35)">Role para explorar</div>
+</section>
+
+<!-- TECHNOLOGY: scroll-driven 3D story -->
+<section id="tecnologia" ref="{{ techRef }}" style="position:relative;z-index:1;height:340vh">
+  <div style="position:sticky;top:0;height:100vh;display:flex;align-items:center;padding:0 6vw;pointer-events:none">
+    <div style="position:relative;width:min(440px,86vw);height:480px">
+      <div ref="{{ stepRef0 }}" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none">
+        <div style="background:rgba(16,20,43,.55);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(249,179,47,.18);border-radius:22px;padding:36px 34px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 70px rgba(0,0,0,.5)">
+          <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#FFC222;letter-spacing:.3em;margin-bottom:14px">01 · PRECISÃO ÓPTICA</div>
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:30px;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px">Vidro que captura cada fóton.</h2>
+          <p style="color:rgba(255,255,255,.72);font-size:15.5px;line-height:1.7;margin:0">Vidro temperado de 3,2 mm com revestimento antirreflexo. Alta transmitância óptica leva mais luz até o silício — mesmo em dias nublados.</p>
+        </div>
+      </div>
+      <div ref="{{ stepRef1 }}" style="position:absolute;left:0;right:0;top:6px;opacity:0;pointer-events:none;text-align:left">
+        <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#FFC222;letter-spacing:.3em;margin-bottom:10px">02 · ANATOMIA DO MÓDULO</div>
+        <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0;text-shadow:0 4px 30px rgba(0,0,0,.8)">Cada camada, uma função.</h2>
+      </div>
+      <div ref="{{ stepRef2 }}" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none">
+        <div style="background:rgba(16,20,43,.55);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(249,179,47,.18);border-radius:22px;padding:36px 34px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 70px rgba(0,0,0,.5)">
+          <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#FFC222;letter-spacing:.3em;margin-bottom:14px">03 · ENERGIA EM MOVIMENTO</div>
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:30px;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px">Fótons viram corrente.</h2>
+          <p style="color:rgba(255,255,255,.72);font-size:15.5px;line-height:1.7;margin:0">O efeito fotovoltaico libera elétrons no silício. Busbars coletam a corrente e otimizadores extraem o máximo de cada módulo, célula a célula.</p>
+        </div>
+      </div>
+      <div ref="{{ stepRef3 }}" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none">
+        <div style="background:rgba(16,20,43,.55);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(249,179,47,.18);border-radius:22px;padding:36px 34px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 70px rgba(0,0,0,.5)">
+          <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#FFC222;letter-spacing:.3em;margin-bottom:14px">04 · DO MÓDULO AO ECOSSISTEMA</div>
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:30px;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px">Inversor, bateria, sua casa.</h2>
+          <p style="color:rgba(255,255,255,.72);font-size:15.5px;line-height:1.7;margin:0">A corrente contínua vira alternada no inversor, abastece sua operação, carrega baterias e veículos — e o excedente vira crédito na rede.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BENEFITS -->
+<section id="beneficios" style="position:relative;z-index:1;padding:120px 48px;max-width:1200px;margin:0 auto">
+  <div data-reveal style="text-align:center;margin-bottom:64px">
+    <div style="font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#FFC222;margin-bottom:18px">Benefícios</div>
+    <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(32px,3.6vw,52px);letter-spacing:-.015em;margin:0">Retorno que se mede em décadas.</h2>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px">
+    <sc-for list="{{ benefits }}" as="b" hint-placeholder-count="3">
+      <div data-reveal style="background:rgba(16,20,43,.55);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(249,179,47,.15);border-radius:20px;padding:38px 32px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.3);transition:transform .45s cubic-bezier(.16,1,.3,1),box-shadow .45s,border-color .45s" style-hover="transform:translateY(-8px);box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 40px rgba(249,179,47,.12);border-color:rgba(249,179,47,.4)">
+        <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:44px;color:#FFC222;line-height:1;margin-bottom:8px">{{ b.stat }}</div>
+        <div style="font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:22px">{{ b.statLabel }}</div>
+        <h3 style="font-family:'Sora',sans-serif;font-weight:600;font-size:20px;margin:0 0 12px">{{ b.title }}</h3>
+        <p style="color:rgba(255,255,255,.72);font-size:15px;line-height:1.7;margin:0">{{ b.text }}</p>
+      </div>
+    </sc-for>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<section id="processo" style="position:relative;z-index:1;padding:120px 48px;max-width:1000px;margin:0 auto">
+  <div data-reveal style="text-align:center;margin-bottom:70px">
+    <div style="font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#FFC222;margin-bottom:18px">Processo</div>
+    <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(32px,3.6vw,52px);letter-spacing:-.015em;margin:0">Do estudo à geração, sem fricção.</h2>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:0">
+    <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+      <div data-reveal style="display:grid;grid-template-columns:64px 1fr;gap:28px">
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <div style="width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(249,179,47,.5);background:rgba(249,179,47,.08);display:grid;place-items:center;font-family:'Sora',sans-serif;font-weight:700;color:#FFC222;box-shadow:0 0 20px rgba(249,179,47,.18)">{{ s.n }}</div>
+          <div style="flex:1;width:1.5px;background:linear-gradient(180deg,rgba(249,179,47,.4),rgba(249,179,47,.06));min-height:48px"></div>
+        </div>
+        <div style="padding-bottom:44px">
+          <h3 style="font-family:'Sora',sans-serif;font-weight:600;font-size:22px;margin:8px 0 10px">{{ s.title }}</h3>
+          <p style="color:rgba(255,255,255,.72);font-size:16px;line-height:1.7;margin:0;max-width:560px">{{ s.text }}</p>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</section>
+
+<!-- PROJECTS -->
+<section id="projetos" style="position:relative;z-index:1;padding:120px 48px;max-width:1240px;margin:0 auto">
+  <div data-reveal style="margin-bottom:56px">
+    <div style="font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#FFC222;margin-bottom:18px">Projetos</div>
+    <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(32px,3.6vw,52px);letter-spacing:-.015em;margin:0">Engenharia em operação.</h2>
+  </div>
+  <div style="display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:280px 280px;gap:22px">
+    <div data-reveal style="grid-row:span 2;position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(249,179,47,.15);transition:transform .5s cubic-bezier(.16,1,.3,1)" style-hover="transform:scale(1.015)">
+      <image-slot id="proj-industrial" shape="rect" placeholder="Foto: usina industrial"></image-slot>
+      <div style="position:absolute;left:24px;bottom:20px;pointer-events:none;background:rgba(6,8,18,.72);backdrop-filter:blur(8px);border:1px solid rgba(249,179,47,.2);border-radius:12px;padding:12px 18px"><div style="font-family:'Sora',sans-serif;font-weight:600;font-size:16px">Planta industrial · 1,2 MWp</div><div style="font-size:13px;color:rgba(255,255,255,.6)">Usina de solo — setor alimentício</div></div>
+    </div>
+    <div data-reveal style="position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(249,179,47,.15);transition:transform .5s cubic-bezier(.16,1,.3,1)" style-hover="transform:scale(1.02)">
+      <image-slot id="proj-comercial" shape="rect" placeholder="Foto: telhado comercial"></image-slot>
+      <div style="position:absolute;left:20px;bottom:16px;pointer-events:none;background:rgba(6,8,18,.72);backdrop-filter:blur(8px);border:1px solid rgba(249,179,47,.2);border-radius:12px;padding:10px 16px"><div style="font-family:'Sora',sans-serif;font-weight:600;font-size:15px">Centro logístico · 480 kWp</div></div>
+    </div>
+    <div data-reveal style="position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(249,179,47,.15);transition:transform .5s cubic-bezier(.16,1,.3,1)" style-hover="transform:scale(1.02)">
+      <image-slot id="proj-residencial" shape="rect" placeholder="Foto: residência premium"></image-slot>
+      <div style="position:absolute;left:20px;bottom:16px;pointer-events:none;background:rgba(6,8,18,.72);backdrop-filter:blur(8px);border:1px solid rgba(249,179,47,.2);border-radius:12px;padding:10px 16px"><div style="font-family:'Sora',sans-serif;font-weight:600;font-size:15px">Residência alto padrão · 18 kWp</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- NUMBERS -->
+<section style="position:relative;z-index:1;padding:120px 48px">
+  <div style="max-width:1200px;margin:0 auto;background:linear-gradient(160deg,rgba(18,22,80,.72),rgba(16,20,43,.6));backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);border:1px solid rgba(249,179,47,.15);border-radius:28px;padding:70px 60px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 40px 80px rgba(0,0,0,.4);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-120px;right:-120px;width:340px;height:340px;border-radius:50%;border:1px dashed rgba(249,179,47,.25);animation:haloSpin 40s linear infinite"></div>
+    <div ref="{{ numbersRef }}" style="display:grid;grid-template-columns:repeat(5,1fr);gap:36px;text-align:center;position:relative">
+      <sc-for list="{{ numbers }}" as="num" hint-placeholder-count="5">
+        <div data-reveal>
+          <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:clamp(28px,3vw,44px);color:#FFC222;line-height:1"><span data-count="{{ num.value }}" data-decimals="{{ num.decimals }}">0</span><span style="font-size:.55em">{{ num.suffix }}</span></div>
+          <div style="margin-top:12px;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55)">{{ num.label }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section style="position:relative;z-index:1;padding:100px 48px;max-width:1200px;margin:0 auto">
+  <div data-reveal style="text-align:center;margin-bottom:60px">
+    <div style="font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#FFC222;margin-bottom:18px">Depoimentos</div>
+    <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:clamp(32px,3.6vw,52px);letter-spacing:-.015em;margin:0">Quem gera, recomenda.</h2>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px">
+    <sc-for list="{{ quotes }}" as="q" hint-placeholder-count="3">
+      <div data-reveal style="background:rgba(16,20,43,.5);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(249,179,47,.15);border-radius:20px;padding:36px 30px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);transition:transform .45s cubic-bezier(.16,1,.3,1),border-color .45s" style-hover="transform:translateY(-6px);border-color:rgba(249,179,47,.35)">
+        <div style="font-family:'Sora',sans-serif;font-size:34px;color:#FFC222;line-height:1;margin-bottom:16px">“</div>
+        <p style="color:rgba(255,255,255,.82);font-size:15.5px;line-height:1.75;margin:0 0 26px;font-style:italic">{{ q.text }}</p>
+        <div style="font-family:'Sora',sans-serif;font-weight:600;font-size:14.5px">{{ q.name }}</div>
+        <div style="font-size:13px;color:rgba(255,255,255,.5)">{{ q.role }}</div>
+      </div>
+    </sc-for>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section style="position:relative;z-index:1;padding:160px 24px 140px;text-align:center;overflow:hidden">
+  <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:900px;height:900px;border-radius:50%;background:radial-gradient(closest-side,rgba(249,179,47,.12),transparent 70%);pointer-events:none;animation:pulseGlow 6s ease-in-out infinite"></div>
+  <div data-reveal style="position:relative">
+    <h2 style="font-family:'Sora',sans-serif;font-weight:800;font-size:clamp(40px,5.6vw,80px);line-height:1.06;letter-spacing:-.02em;margin:0 auto;max-width:900px">Pronto para gerar a sua própria energia?</h2>
+    <p style="color:rgba(255,255,255,.72);font-size:18px;margin:28px auto 44px;max-width:520px;line-height:1.65">Receba um estudo de viabilidade gratuito, feito por engenheiros — não por vendedores.</p>
+    <a href="{{ waLink }}" style="position:relative;display:inline-block;padding:3px;border-radius:999px;background:transparent;transition:box-shadow .4s,transform .35s cubic-bezier(.16,1,.3,1)" style-hover="background:conic-gradient(from var(--ga),transparent 0deg,rgba(124,245,255,.9) 60deg,#FFC222 130deg,#fff 160deg,#FFC222 195deg,rgba(138,123,255,.9) 265deg,transparent 330deg);animation:gaSpin 2.2s linear infinite;box-shadow:0 0 60px rgba(249,179,47,.5);transform:translateY(-3px) scale(1.02)"><span style="display:block;padding:20px 52px;border-radius:999px;background:linear-gradient(135deg,#FFC222,#f0a716);color:#121650;font-weight:700;font-size:18px;font-family:'Sora',sans-serif;box-shadow:0 10px 50px rgba(249,179,47,.4)">Falar com um engenheiro</span></a>
+  </div>
+</section>
+
+<footer style="position:relative;z-index:1;border-top:1px solid rgba(249,179,47,.12);padding:36px 48px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:rgba(255,255,255,.45)">
+  <div>© 2026 N&amp;A Engenharia · Energia Solar</div>
+  <div style="display:flex;gap:28px">
+    <a href="{{ waLink }}" style="color:rgba(255,255,255,.6)" style-hover="color:#FFC222">WhatsApp</a>
+    <a href="mailto:contato@naengenharia.com.br" style="color:rgba(255,255,255,.6)" style-hover="color:#FFC222">contato@naengenharia.com.br</a>
+  </div>
+</footer>
+<div style="width:0;height:0;overflow:hidden;position:absolute"><x-import component-from-global-scope="image-slot" from="./image-slot.js" hint-size="0,0"></x-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;whatsappNumber&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;5511999999999&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Contato&quot;},
+  &quot;reduceMotion&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Animação&quot;}
+}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.bgRef = React.createRef();
+    this.overlayRef = React.createRef();
+    this.techRef = React.createRef();
+    this.stepRef0 = React.createRef();
+    this.stepRef1 = React.createRef();
+    this.stepRef2 = React.createRef();
+    this.stepRef3 = React.createRef();
+    this.numbersRef = React.createRef();
+    this.state = {selected: null};
+    this.LAYERS = [
+      {key: 'frame', name: 'Moldura de alumínio', spec: '35 mm · anodizada', side: 1, desc: 'Estrutura anodizada que protege as bordas e fixa o módulo aos trilhos.', rows: [{k: 'Material', v: 'Alumínio 6063-T5'}, {k: 'Espessura', v: '35 mm'}, {k: 'Função', v: 'Rigidez e fixação'}, {k: 'Certificação', v: 'IEC 61215 · 5400 Pa'}]},
+      {key: 'glass', name: 'Vidro temperado', spec: 'AR · 3,2 mm', side: -1, desc: 'Protege as células contra impactos e maximiza a captação de luz.', rows: [{k: 'Material', v: 'Vidro solar antirreflexo'}, {k: 'Espessura', v: '3,2 mm'}, {k: 'Transmitância', v: '> 94%'}, {k: 'Certificação', v: 'IEC 61730 · granizo Ø25 mm'}]},
+      {key: 'eva_top', name: 'Filme EVA superior', spec: '0,45 mm', side: 1, desc: 'Encapsulante que sela as células contra umidade e vibração.', rows: [{k: 'Material', v: 'Etileno-acetato de vinila'}, {k: 'Espessura', v: '0,45 mm'}, {k: 'Função', v: 'Adesão vidro-célula'}, {k: 'Certificação', v: 'UL 746 · anti-PID'}]},
+      {key: 'cells', name: 'Células monocristalinas', spec: 'PERC · 22,8%', side: -1, desc: 'Silício M10 que converte fótons em corrente contínua.', rows: [{k: 'Material', v: 'Silício mono M10'}, {k: 'Tecnologia', v: 'PERC · 9 busbars'}, {k: 'Eficiência', v: '22,8%'}, {k: 'Potência', v: '385–420 Wp'}]},
+      {key: 'eva_bottom', name: 'Filme EVA inferior', spec: '0,45 mm', side: 1, desc: 'Segunda camada de encapsulamento, entre células e backsheet.', rows: [{k: 'Material', v: 'Etileno-acetato de vinila'}, {k: 'Espessura', v: '0,45 mm'}, {k: 'Função', v: 'Encapsulamento traseiro'}, {k: 'Certificação', v: 'UL 746 · anti-PID'}]},
+      {key: 'backsheet', name: 'Backsheet Tedlar', spec: 'Classe II', side: -1, desc: 'Barreira branca contra umidade e isolamento elétrico traseiro.', rows: [{k: 'Material', v: 'PVF Tedlar multicamada'}, {k: 'Espessura', v: '0,35 mm'}, {k: 'Função', v: 'Isolamento classe II'}, {k: 'Certificação', v: 'IEC 61730 · TÜV'}]},
+      {key: 'junction_box', name: 'Junction box IP68', spec: 'MC4 · 3 diodos', side: 1, desc: 'Distribui a corrente e protege contra sombreamento com diodos bypass.', rows: [{k: 'Proteção', v: 'IP68 · 3 diodos bypass'}, {k: 'Conectores', v: 'MC4 · cabo 4 mm²'}, {k: 'Corrente máx.', v: '25 A'}, {k: 'Certificação', v: 'TÜV · IEC 62790'}]}
+    ];
+  }
+  selectKey(key) {
+    this._focusKey = key;
+    this._focusObj = key && this._layerObjs ? this._layerObjs[key] : null;
+    this.setHighlight(key);
+    if (this.state.selected !== key) this.setState({selected: key});
+  }
+  setHighlight(key) {
+    if (this._hlKey === key) return;
+    const apply = (k, on) => {
+      const o = this._layerObjs && this._layerObjs[k]; if (!o || k === 'cells') return;
+      o.traverse(m => {
+        if (m.isMesh && m.material && m.material.emissive) {
+          if (on) { m.userData._e = m.material.emissive.getHex(); m.userData._ei = m.material.emissiveIntensity; m.material.emissive.setHex(0xffc222); m.material.emissiveIntensity = .38; }
+          else if (m.userData._e !== undefined) { m.material.emissive.setHex(m.userData._e); m.material.emissiveIntensity = m.userData._ei; }
+        }
+      });
+    };
+    if (this._hlKey) apply(this._hlKey, false);
+    this._hlKey = key;
+    if (key) apply(key, true);
+  }
+  componentDidMount() {
+    this._onKey = (e) => { if (e.key === 'Escape') this.selectKey(null); };
+    addEventListener('keydown', this._onKey);
+    this.initThree();
+    this._io = new IntersectionObserver((es) => {
+      es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('on'); this._io.unobserve(en.target); } });
+    }, {threshold: .18});
+    document.querySelectorAll('[data-reveal]').forEach(el => this._io.observe(el));
+    this._ioN = new IntersectionObserver((es) => {
+      es.forEach(en => {
+        if (!en.isIntersecting) return;
+        this._ioN.unobserve(en.target);
+        en.target.querySelectorAll('[data-count]').forEach(el => {
+          const target = parseFloat(el.dataset.count);
+          const dec = parseInt(el.dataset.decimals || '0');
+          const t0 = performance.now(), dur = 1800;
+          const tick = (now) => {
+            const p = Math.min((now-t0)/dur, 1);
+            const e = 1 - Math.pow(1-p, 4);
+            el.textContent = (target*e).toLocaleString('pt-BR', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      });
+    }, {threshold: .3});
+    if (this.numbersRef.current) this._ioN.observe(this.numbersRef.current);
+  }
+  async initThree() {
+    const reduce = this.props.reduceMotion ?? false;
+    let THREE;
+    try { THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/+esm'); }
+    catch (e) { console.warn('three failed to load', e); return; }
+    const cv = this.bgRef.current; if (!cv) return;
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance'}); }
+    catch (e) { console.warn('webgl unavailable', e); return; }
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    let dpr = Math.min(devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    const scene = new THREE.Scene();
+    try {
+      const {RoomEnvironment} = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm');
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+    } catch (e) { console.warn('env skipped', e); }
+    const cam = new THREE.PerspectiveCamera(40, 1, .1, 120);
+    // lights
+    const sun = new THREE.DirectionalLight(0xffd9a0, .3); scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x7ea0ff, 1.15); rim.position.set(-3, 1.6, -2.6); scene.add(rim);
+    scene.add(new THREE.HemisphereLight(0x26305f, 0x05060d, .55));
+    // ---- textures (procedural PBR maps) ----
+    const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const cols = 12, rows = 6;
+    const cellCv = mkCanvas(2048, 1024); {
+      const x = cellCv.getContext('2d');
+      x.fillStyle = '#e8ebf2'; x.fillRect(0, 0, 2048, 1024);
+      const gx = 12, gy = 12, cw = (2048 - gx*(cols+1))/cols, ch = (1024 - gy*(rows+1))/rows;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const px = gx + i*(cw+gx), py = gy + j*(ch+gy);
+        const v = Math.random()*6 - 3, c = 16;
+        const g = x.createLinearGradient(px, py, px+cw, py+ch);
+        g.addColorStop(0, `hsl(${226+v},58%,${27+Math.random()*4}%)`);
+        g.addColorStop(1, `hsl(${231+v},64%,${33+Math.random()*5}%)`);
+        x.fillStyle = g; x.beginPath();
+        x.moveTo(px+c, py); x.lineTo(px+cw-c, py); x.lineTo(px+cw, py+c); x.lineTo(px+cw, py+ch-c);
+        x.lineTo(px+cw-c, py+ch); x.lineTo(px+c, py+ch); x.lineTo(px, py+ch-c); x.lineTo(px, py+c);
+        x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1;
+        for (let f = 1; f < 26; f++) { const fx = px + cw*f/26; x.beginPath(); x.moveTo(fx, py+3); x.lineTo(fx, py+ch-3); x.stroke(); }
+      }
+      x.strokeStyle = 'rgba(235,240,248,.9)'; x.lineWidth = 3;
+      for (let j = 0; j < rows; j++) { const py = gy + j*(ch+gy);
+        for (let k = 1; k <= 3; k++) { const y = py + ch*k/4; x.beginPath(); x.moveTo(0, y); x.lineTo(2048, y); x.stroke(); } }
+    }
+    const cellTex = new THREE.CanvasTexture(cellCv); cellTex.colorSpace = THREE.SRGBColorSpace; cellTex.anisotropy = 8;
+    const energyCv = mkCanvas(2048, 1024); {
+      const x = energyCv.getContext('2d');
+      x.clearRect(0, 0, 2048, 1024);
+      const gy = 12, ch = (1024 - gy*(rows+1))/rows;
+      x.strokeStyle = '#ffd469'; x.lineWidth = 5; x.shadowColor = '#FFC222'; x.shadowBlur = 14;
+      x.setLineDash([64, 210]);
+      for (let j = 0; j < rows; j++) { const py = gy + j*(ch+gy);
+        for (let k = 1; k <= 3; k++) { const y = py + ch*k/4; x.lineDashOffset = Math.random()*270; x.beginPath(); x.moveTo(0, y); x.lineTo(2048, y); x.stroke(); } }
+    }
+    const energyTex = new THREE.CanvasTexture(energyCv);
+    energyTex.wrapS = THREE.RepeatWrapping;
+    const glowCv = mkCanvas(256, 256); {
+      const x = glowCv.getContext('2d');
+      const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0, 'rgba(255,194,34,.9)'); g.addColorStop(.4, 'rgba(255,194,34,.25)'); g.addColorStop(1, 'rgba(255,194,34,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    }
+    const glowTex = new THREE.CanvasTexture(glowCv);
+    // ---- panel model ----
+    const W = 2.28, H = 1.14;
+    const panel = new THREE.Group(); scene.add(panel);
+    const backM = new THREE.MeshStandardMaterial({color: 0xe9edf4, roughness: .55, metalness: 0});
+    const back = new THREE.Mesh(new THREE.BoxGeometry(W-.05, H-.05, .008), backM);
+    back.position.z = -.014; panel.add(back);
+    const cellM = new THREE.MeshStandardMaterial({map: cellTex, roughness: .38, metalness: .3, emissive: new THREE.Color(0xffc222), emissiveMap: energyTex, emissiveIntensity: 0});
+    const cells = new THREE.Mesh(new THREE.PlaneGeometry(W-.1, H-.1), cellM);
+    cells.position.z = 0; panel.add(cells);
+    const ribbons = new THREE.Group();
+    const copperM = new THREE.MeshStandardMaterial({color: 0xcdd4e0, roughness: .25, metalness: 1});
+    for (let i = 0; i < 6; i++) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(.014, H-.14, .004), copperM);
+      r.position.set(-W/2 + .22 + i*(W-.44)/5, 0, .011); ribbons.add(r);
+    }
+    panel.add(ribbons);
+    const evaM = new THREE.MeshPhysicalMaterial({color: 0xe6edff, transparent: true, opacity: .22, roughness: .35, metalness: 0, clearcoat: .6, clearcoatRoughness: .3, side: THREE.DoubleSide});
+    const mkFilm = () => {
+      const g = new THREE.PlaneGeometry(W-.08, H-.08, 26, 13);
+      const pa = g.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        const vx = pa.getX(i), vy = pa.getY(i);
+        pa.setZ(i, Math.sin(vx*4.2)*Math.cos(vy*5.1)*.006 + Math.sin(vx*9 + vy*7)*.003);
+      }
+      g.computeVertexNormals(); return g;
+    };
+    const evaUp = new THREE.Mesh(mkFilm(), evaM); evaUp.position.z = .02; panel.add(evaUp);
+    const evaLow = new THREE.Mesh(mkFilm(), evaM.clone()); evaLow.position.z = -.007; panel.add(evaLow);
+    const glassM = new THREE.MeshPhysicalMaterial({color: 0xbcd4ff, transparent: true, opacity: .16, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.6, side: THREE.DoubleSide});
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(W-.02, H-.02, .015), glassM);
+    glass.position.z = .038; panel.add(glass);
+    const alM = new THREE.MeshStandardMaterial({color: 0xd4d9e2, roughness: .28, metalness: 1, envMapIntensity: 1.2});
+    const frame = new THREE.Group();
+    const fw = .05, fd = .045;
+    const mkBar = (bw, bh, px, py) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, fd), alM); m.position.set(px, py, .012); frame.add(m); };
+    mkBar(W + fw, fw, 0, H/2 + fw/2 - .002);
+    mkBar(W + fw, fw, 0, -H/2 - fw/2 + .002);
+    mkBar(fw, H, -W/2 - fw/2 + .002, 0);
+    mkBar(fw, H, W/2 + fw/2 - .002, 0);
+    panel.add(frame);
+    const jgroup = new THREE.Group();
+    const jboxM = new THREE.MeshStandardMaterial({color: 0x0e1018, roughness: .45, metalness: .2});
+    const jbox = new THREE.Mesh(new THREE.BoxGeometry(.26, .18, .06), jboxM);
+    jbox.position.set(0, -.12, -.05); jgroup.add(jbox);
+    const cableM = new THREE.MeshStandardMaterial({color: 0x1a1c26, roughness: .6, metalness: .1});
+    const mkCable = (sx) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx*.1, -.2, -.06), new THREE.Vector3(sx*.3, -.34, -.1),
+        new THREE.Vector3(sx*.5, -.42, -.08), new THREE.Vector3(sx*.62, -.46, -.05)
+      ]);
+      jgroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, .011, 8), cableM));
+      const mc4 = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .07, 12), jboxM);
+      mc4.position.set(sx*.62, -.46, -.05); mc4.rotation.z = Math.PI/2 - sx*.35; jgroup.add(mc4);
+    };
+    mkCable(1); mkCable(-1);
+    panel.add(jgroup);
+    panel.rotation.x = -.42;
+    this._layerObjs = {frame, glass, eva_top: evaUp, cells, eva_bottom: evaLow, backsheet: back, junction_box: jgroup};
+    this._wp = new THREE.Vector3(); this._wp2 = new THREE.Vector3(); this._fpos = new THREE.Vector3();
+    // exploded-view plan: [object, zTarget, stagger index]
+    const explodeSet = [[frame, .85, 0], [glass, .58, 1], [evaUp, .34, 2], [ribbons, .12, 3], [evaLow, -.26, 4], [back, -.5, 5], [jgroup, -.78, 6]];
+    explodeSet.forEach(([o]) => { o.userData.z0 = o.position.z; });
+    // contact glow
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: 0xffc222, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false}));
+    glow.scale.set(4.4, 2.2, 1); glow.position.set(0, -.9, -.6); scene.add(glow);
+    // stars + gold dust
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(900*3);
+    for (let i = 0; i < 900; i++) {
+      const r = 34 + Math.random()*26, th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+      starPos[i*3] = r*Math.sin(ph)*Math.cos(th); starPos[i*3+1] = r*Math.cos(ph)*.6; starPos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({color: 0xbcd0ff, size: .07, transparent: true, opacity: .75, depthWrite: false}));
+    scene.add(stars);
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(240*3);
+    for (let i = 0; i < 240; i++) { dustPos[i*3] = (Math.random()-.5)*9; dustPos[i*3+1] = (Math.random()-.5)*5; dustPos[i*3+2] = (Math.random()-.5)*6; }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({map: glowTex, color: 0xffc222, size: .05, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false}));
+    scene.add(dust);
+    // energy stream particles
+    const streamN = 160;
+    const streamGeo = new THREE.BufferGeometry();
+    const streamPos = new Float32Array(streamN*3);
+    const streamSeed = new Float32Array(streamN);
+    for (let i = 0; i < streamN; i++) { streamSeed[i] = Math.random(); streamPos[i*3] = (Math.random()-.5)*W; streamPos[i*3+1] = (Math.random()-.5)*H; streamPos[i*3+2] = .06; }
+    streamGeo.setAttribute('position', new THREE.BufferAttribute(streamPos, 3));
+    const streamMat = new THREE.PointsMaterial({map: glowTex, color: 0xffd469, size: .07, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false});
+    const stream = new THREE.Points(streamGeo, streamMat);
+    panel.add(stream);
+    // ---- choreography ----
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const seg = (p, a, b) => { const t = clamp((p-a)/(b-a), 0, 1); return t*t*(3-2*t); };
+    const stops = [0, .22, .45, .7, 1];
+    const poses = [
+      [0, .52, 4.3,  0, .8, 0,  40],
+      [.6, .68, 2.65, 0, .14, 0, 36],
+      [0, .82, 2.7, 0, -.04, 0, 40],
+      [-1.45, .68, 2.05, -.52, -.02, 0, 42],
+      [0, .34, 4.5,  0, .34, 0,  42]
+    ];
+    const rxS = [-.42, -.5, -.68, -.62, -.44], ryS = [0, -.1, 0, -.2, 0];
+    const lerp = (a, b, t) => a + (b-a)*t;
+    const poseAt = (p) => {
+      let i = 0; while (i < stops.length-2 && p > stops[i+1]) i++;
+      const t = seg((p-stops[i])/(stops[i+1]-stops[i]), 0, 1);
+      const A = poses[i], B = poses[i+1], o = [];
+      for (let k = 0; k < 7; k++) o[k] = lerp(A[k], B[k], t);
+      o[7] = lerp(rxS[i], rxS[i+1], t); o[8] = lerp(ryS[i], ryS[i+1], t);
+      return o;
+    };
+    let mx = 0, my = 0, smx = 0, smy = 0;
+    const onMove = (e) => { mx = e.clientX/innerWidth - .5; my = e.clientY/innerHeight - .5; };
+    addEventListener('mousemove', onMove);
+    const resize = () => {
+      const w = innerWidth, h = innerHeight;
+      renderer.setSize(w, h, false);
+      cam.aspect = w/h; cam.updateProjectionMatrix();
+    };
+    resize(); addEventListener('resize', resize);
+    let p = 0, raf = 0, last = performance.now(), frames = 0, acc = 0;
+    const tgt = new THREE.Vector3();
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min((now - last)/1000, .05); last = now;
+      const t = now/1000;
+      const tech = this.techRef.current;
+      let range = innerHeight*3;
+      if (tech) range = tech.offsetTop + tech.offsetHeight - innerHeight;
+      const pt = clamp(scrollY/Math.max(range, 1), 0, 1);
+      p += (pt - p)*Math.min(1, dt*4);
+      const P = poseAt(p);
+      smx += (mx - smx)*Math.min(1, dt*3); smy += (my - smy)*Math.min(1, dt*3);
+      const par = reduce ? 0 : 1;
+      const hh = reduce ? 0 : 1;
+      cam.position.set(
+        P[0] + smx*.3*par + Math.sin(t*.6)*.014*hh + Math.sin(t*1.9)*.005*hh,
+        P[1] - smy*.2*par + Math.cos(t*.5)*.012*hh,
+        P[2]);
+      tgt.set(P[3], P[4], P[5]);
+      const fw = this._focusObj ? 1 : 0;
+      this._fb = (this._fb ?? 0) + (fw - (this._fb ?? 0))*Math.min(1, dt*3.2);
+      if (this._focusObj) { this._wp2.setFromMatrixPosition(this._focusObj.matrixWorld); this._fpos.set(this._wp2.x*.35 + .6, this._wp2.y*.6 + .5, 2.3); }
+      if (this._fb > .002) { cam.position.lerp(this._fpos, this._fb); tgt.lerp(this._wp2, this._fb); }
+      cam.lookAt(tgt);
+      if (Math.abs(cam.fov - P[6]) > .05) { cam.fov = P[6]; cam.updateProjectionMatrix(); }
+      const breathe = reduce ? 0 : (1 - seg(p, .05, .2));
+      panel.rotation.x = P[7] + Math.sin(t*.5)*.02*breathe;
+      panel.rotation.y = P[8] + Math.sin(t*.32)*.12*breathe;
+      panel.position.y = reduce ? 0 : Math.sin(t*.8)*.04*(1 - p*.7);
+      // sunrise
+      const sr = seg(p, .1, .38);
+      const ang = -.5 + sr*1.7;
+      sun.position.set(Math.cos(ang)*4, Math.sin(ang)*3 + .3, 2.6);
+      sun.intensity = .25 + sr*2.3;
+      renderer.toneMappingExposure = 1.05 + sr*.18;
+      // exploded view
+      const ex = seg(p, .32, .46) * (1 - seg(p, .82, .96));
+      explodeSet.forEach(([o, z, i]) => {
+        const ti = seg(clamp(ex*1.55 - i*.09, 0, 1), 0, 1);
+        o.position.z = o.userData.z0 + z*ti;
+      });
+      // energy
+      const en = seg(p, .55, .74) * (1 - seg(p, .86, .98));
+      cellM.emissiveIntensity = en*2.4 + en*Math.sin(t*3)*.3 + (this._hlKey === 'cells' ? .5 : 0);
+      energyTex.offset.x -= dt*.16*(0.2 + en);
+      streamMat.opacity = en*.85;
+      if (en > 0 && !reduce) {
+        const pos = streamGeo.attributes.position;
+        for (let i = 0; i < streamN; i++) {
+          let x = pos.getX(i) + dt*(.5 + streamSeed[i]*.7);
+          if (x > W/2) x = -W/2;
+          pos.setX(i, x);
+        }
+        pos.needsUpdate = true;
+      }
+      glow.material.opacity = .16 + en*.3;
+      if (!reduce) { stars.rotation.y = t*.004; dust.rotation.y = t*.015; dust.position.y = Math.sin(t*.3)*.15; }
+      // step cards
+      const ranges = [[.14, .36], [.36, .6], [.6, .78], [.78, .97]];
+      [this.stepRef0, this.stepRef1, this.stepRef2, this.stepRef3].forEach((r, i) => {
+        const el = r.current; if (!el) return;
+        const [a, b] = ranges[i];
+        const vis = seg(p, a, a+.05) * (1 - seg(p, b-.04, b));
+        el.style.opacity = vis;
+        el.style.transform = `translateY(${(1-vis)*26}px)`;
+        el.style.pointerEvents = vis > .5 ? 'auto' : 'none';
+      });
+      // interactive layer labels (exploded phase)
+      if (!this._lblMap) {
+        const q = document.querySelectorAll('[data-lkey]');
+        if (q.length === this.LAYERS.length) {
+          this._lblMap = {}; q.forEach(el => this._lblMap[el.dataset.lkey] = el);
+          this._lineMap = {}; document.querySelectorAll('[data-lline]').forEach(el => this._lineMap[el.dataset.lline] = el);
+        }
+      }
+      if (this._lblMap && this._layerObjs) {
+        const lvis = seg(p, .36, .42) * (1 - seg(p, .58, .64));
+        if (lvis < .05 && this._focusKey) this.selectKey(null);
+        this.LAYERS.forEach((L) => {
+          const el = this._lblMap[L.key], ln = this._lineMap[L.key], o = this._layerObjs[L.key];
+          if (!el || !o) return;
+          const eo = L.key === 'junction_box' ? .42 : 1.19;
+          this._wp.set(L.side*eo, L.key === 'junction_box' ? -.12 : 0, 0).applyMatrix4(o.matrixWorld);
+          this._wp.project(cam);
+          const sx = (this._wp.x*.5 + .5)*innerWidth, sy = (-this._wp.y*.5 + .5)*innerHeight;
+          el.style.left = (sx + L.side*52) + 'px';
+          el.style.top = sy + 'px';
+          el.style.transform = `translate(${L.side > 0 ? 0 : -100}%, -50%)`;
+          el.style.opacity = lvis;
+          el.style.pointerEvents = lvis > .5 ? 'auto' : 'none';
+          el.tabIndex = lvis > .5 ? 0 : -1;
+          if (ln) {
+            ln.setAttribute('x1', sx + L.side*6); ln.setAttribute('y1', sy);
+            ln.setAttribute('x2', sx + L.side*48); ln.setAttribute('y2', sy);
+            ln.setAttribute('opacity', lvis*.8);
+          }
+        });
+      }
+      // dim scene past the story
+      if (this.overlayRef.current && tech) {
+        const past = clamp((scrollY - range)/innerHeight, 0, 1);
+        this.overlayRef.current.style.opacity = past*.62;
+      }
+      // adaptive DPR
+      acc += dt; frames++;
+      if (frames >= 90) {
+        const avg = acc/frames;
+        if (avg > .022 && dpr > 1.05) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); }
+        frames = 0; acc = 0;
+      }
+      renderer.render(scene, cam);
+    };
+    raf = requestAnimationFrame(loop);
+    this._cleanup = () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('mousemove', onMove);
+      removeEventListener('resize', resize);
+      renderer.dispose();
+    };
+  }
+  componentWillUnmount() {
+    if (this._cleanup) this._cleanup();
+    removeEventListener('keydown', this._onKey);
+    if (this._io) this._io.disconnect();
+    if (this._ioN) this._ioN.disconnect();
+  }
+  renderVals() {
+    const wa = this.props.whatsappNumber ?? '5511999999999';
+    return {
+      bgRef: this.bgRef, overlayRef: this.overlayRef, techRef: this.techRef,
+      stepRef0: this.stepRef0, stepRef1: this.stepRef1, stepRef2: this.stepRef2, stepRef3: this.stepRef3,
+      numbersRef: this.numbersRef,
+      layers: this.LAYERS.map(L => ({...L,
+        select: () => this.selectKey(this.state.selected === L.key ? null : L.key),
+        enter: () => this.setHighlight(L.key),
+        leave: () => this.setHighlight(this._focusKey || null)
+      })),
+      sel: this.LAYERS.find(l => l.key === this.state.selected) || {name: '', desc: '', rows: []},
+      selRows: (this.LAYERS.find(l => l.key === this.state.selected) || {rows: []}).rows,
+      closePanel: () => this.selectKey(null),
+      panelStyle: `position:fixed;top:0;right:0;bottom:0;z-index:60;width:330px;max-width:86vw;background:rgba(8,11,26,.78);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border-left:1px solid rgba(249,179,47,.2);padding:96px 28px 28px;box-shadow:-30px 0 80px rgba(0,0,0,.5);overflow-y:auto;transition:transform .6s cubic-bezier(.34,1.56,.64,1);transform:translateX(${this.state.selected ? '0%' : '110%'})`,
+      waLink: `https://wa.me/${wa}?text=${encodeURIComponent('Olá! Quero um orçamento de energia solar.')}`,
+      benefits: [
+        {stat: '95%', statLabel: 'de redução na conta', title: 'Economia real', text: 'Reduza drasticamente sua fatura de energia desde o primeiro mês, com payback médio de 3 a 5 anos.'},
+        {stat: '+8%', statLabel: 'valorização do imóvel', title: 'Patrimônio que rende', text: 'Imóveis com geração própria valem mais e vendem mais rápido. Energia solar é ativo, não despesa.'},
+        {stat: '25+', statLabel: 'anos de vida útil', title: 'Garantia de longo prazo', text: 'Equipamentos tier-1 com garantia de performance de 25 anos e monitoramento remoto contínuo.'}
+      ],
+      steps: [
+        {n: '01', title: 'Estudo de viabilidade', text: 'Análise do seu consumo, irradiação solar local e estrutura do imóvel. Simulação precisa de geração e economia.'},
+        {n: '02', title: 'Projeto de engenharia', text: 'Dimensionamento elétrico e estrutural assinado por engenheiros, com homologação junto à concessionária.'},
+        {n: '03', title: 'Instalação certificada', text: 'Equipe própria, equipamentos tier-1 e instalação em poucos dias, sem interromper sua rotina.'},
+        {n: '04', title: 'Geração e monitoramento', text: 'Sistema ativado e acompanhado em tempo real. Você acompanha cada kWh gerado pelo aplicativo.'}
+      ],
+      numbers: [
+        {value: 12.4, decimals: 1, suffix: ' MWp', label: 'Potência instalada'},
+        {value: 480, decimals: 0, suffix: '+', label: 'Projetos entregues'},
+        {value: 9400, decimals: 0, suffix: ' t', label: 'CO₂ evitado por ano'},
+        {value: 38, decimals: 0, suffix: ' mi', label: 'R$ economizados'},
+        {value: 98, decimals: 0, suffix: '%', label: 'Clientes satisfeitos'}
+      ],
+      quotes: [
+        {text: 'A conta da fábrica caiu 91% no primeiro mês. O estudo que a N&A apresentou foi exatamente o que aconteceu na prática.', name: 'Ricardo Almeida', role: 'Diretor industrial · Metalúrgica RA'},
+        {text: 'Do orçamento à homologação foram 40 dias. Processo impecável, sem surpresas e com engenheiros acessíveis o tempo todo.', name: 'Fernanda Costa', role: 'Proprietária · Rede de farmácias'},
+        {text: 'Fiz para minha casa e depois fechei para a empresa. O monitoramento pelo app dá uma tranquilidade enorme.', name: 'João Pedro Martins', role: 'Cliente residencial e empresarial'}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
